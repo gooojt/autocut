@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# Output
+output/
+output_project/
+clips/
+ai_clips/
+broll/
+
+# Logs
+logs/
+*.log
+
+# Test
+.pytest_cache/
+.coverage
+
+# Temporary
+*.tmp
+*.temp
+.cache/

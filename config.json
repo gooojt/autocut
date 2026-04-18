@@ -1,0 +1,9 @@
+{
+  "real_dir": "clips",
+  "ai_dir": "ai_clips",
+  "broll_dir": "broll",
+  "output_dir": "output",
+  "count": 5,
+  "duration": 60,
+  "ratio": 0.6
+}

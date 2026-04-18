@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频时间轴编辑器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #333;
+        }
+        
+        .track {
+            margin-bottom: 30px;
+            border: 2px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 10px;
+            background-color: #f9f9f9;
+        }
+        
+        .track-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .track-title {
+            font-weight: bold;
+            font-size: 16px;
+            color: #333;
+        }
+        
+        .add-clip-btn {
+            padding: 5px 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .add-clip-btn:hover {
+            background-color: #45a049;
+        }
+        
+        .timeline {
+            position: relative;
+            height: 60px;
+            background-color: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .clip {
+            position: absolute;
+            height: 40px;
+            background-color: #4285F4;
+            color: white;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            min-width: 80px;
+        }
+        
+        .clip:hover {
+            background-color: #3367D6;
+        }
+        
+        .clip.dragging {
+            opacity: 0.7;
+            z-index: 1000;
+        }
+        
+        .clip-handle {
+            width: 10px;
+            height: 100%;
+            cursor: col-resize;
+            background-color: rgba(255,255,255,0.3);
+        }
+        
+        .clip-handle.left {
+            position: absolute;
+            left: 0;
+            top: 0;
+            border-top-left-radius: 4px;
+            border-bottom-left-radius: 4px;
+        }
+        
+        .clip-handle.right {
+            position: absolute;
+            right: 0;
+            top: 0;
+            border-top-right-radius: 4px;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .clip-content {
+            flex: 1;
+            text-align: center;
+            margin: 0 10px;
+        }
+        
+        .clip-delete {
+            background-color: rgba(255,0,0,0.5);
+            padding: 0 5px;
+            border-radius: 2px;
+            cursor: pointer;
+        }
+        
+        .clip-delete:hover {
+            background-color: rgba(255,0,0,0.8);
+        }
+        
+        .time-ruler {
+            height: 20px;
+            background-color: #f0f0f0;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 10px;
+            color: #666;
+        }
+        
+        .time-marker {
+            position: absolute;
+            width: 1px;
+            height: 100%;
+            background-color: #ccc;
+        }
+        
+        .export-section {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #e0e0e0;
+        }
+        
+        .export-btn {
+            padding: 10px 20px;
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .export-btn:hover {
+            background-color: #0b7dda;
+        }
+        
+        .json-output {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .file-input {
+            margin: 10px 0;
+            padding: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 视频时间轴编辑器</h1>
+        
+        <!-- 主视频轨道 -->
+        <div class="track">
+            <div class="track-header">
+                <div class="track-title">主视频轨道 (Main Track)</div>
+                <button class="add-clip-btn" onclick="addClip('main')">添加视频</button>
+            </div>
+            <div class="time-ruler" id="main-ruler"></div>
+            <div class="timeline" id="main-timeline" ondrop="drop(event, 'main')" ondragover="allowDrop(event)"></div>
+        </div>
+        
+        <!-- 空镜轨道 -->
+        <div class="track">
+            <div class="track-header">
+                <div class="track-title">空镜轨道 (B-roll Track)</div>
+                <button class="add-clip-btn" onclick="addClip('broll')">添加空镜</button>
+            </div>
+            <div class="time-ruler" id="broll-ruler"></div>
+            <div class="timeline" id="broll-timeline" ondrop="drop(event, 'broll')" ondragover="allowDrop(event)"></div>
+        </div>
+        
+        <!-- 导出部分 -->
+        <div class="export-section">
+            <button class="export-btn" onclick="exportTimeline()">生成剪映工程</button>
+            <div class="json-output" id="json-output"></div>
+        </div>
+    </div>
+    
+    <script>
+        // 全局数据
+        let timelineData = {
+            tracks: [
+                {
+                    id: "main",
+                    clips: []
+                },
+                {
+                    id: "broll",
+                    clips: []
+                }
+            ]
+        };
+        
+        let draggedClip = null;
+        let resizingClip = null;
+        let resizeDirection = null;
+        let initialMouseX = 0;
+        let initialClipStart = 0;
+        let initialClipEnd = 0;
+        
+        // 初始化时间轴
+        function initTimeline() {
+            renderTimeline('main');
+            renderTimeline('broll');
+            updateJsonOutput();
+        }
+        
+        // 渲染时间轴
+        function renderTimeline(trackId) {
+            const timeline = document.getElementById(trackId + '-timeline');
+            timeline.innerHTML = '';
+            
+            const track = timelineData.tracks.find(t => t.id === trackId);
+            if (!track) return;
+            
+            track.clips.forEach((clip, index) => {
+                const clipElement = document.createElement('div');
+                clipElement.className = 'clip';
+                clipElement.style.left = clip.start * 50 + 'px';
+                clipElement.style.width = (clip.end - clip.start) * 50 + 'px';
+                clipElement.draggable = true;
+                
+                clipElement.innerHTML = `
+                    <div class="clip-handle left" onmousedown="startResize(event, '${trackId}', ${index}, 'left')"></div>
+                    <div class="clip-content">${clip.file}<br>${clip.start}s - ${clip.end}s</div>
+                    <div class="clip-handle right" onmousedown="startResize(event, '${trackId}', ${index}, 'right')"></div>
+                    <div class="clip-delete" onclick="deleteClip('${trackId}', ${index})">&times;</div>
+                `;
+                
+                clipElement.addEventListener('dragstart', (e) => {
+                    draggedClip = { trackId, index };
+                    e.dataTransfer.setData('text/plain', JSON.stringify({ trackId, index }));
+                    clipElement.classList.add('dragging');
+                });
+                
+                clipElement.addEventListener('dragend', () => {
+                    clipElement.classList.remove('dragging');
+                });
+                
+                timeline.appendChild(clipElement);
+            });
+        }
+        
+        // 允许拖放
+        function allowDrop(event) {
+            event.preventDefault();
+        }
+        
+        // 拖放
+        function drop(event, targetTrackId) {
+            event.preventDefault();
+            const data = JSON.parse(event.dataTransfer.getData('text/plain'));
+            const targetX = event.clientX - event.currentTarget.getBoundingClientRect().left;
+            const targetTime = targetX / 50;
+            
+            // 从原轨道移除
+            const sourceTrack = timelineData.tracks.find(t => t.id === data.trackId);
+            const clip = sourceTrack.clips.splice(data.index, 1)[0];
+            
+            // 计算新的位置
+            const clipDuration = clip.end - clip.start;
+            clip.start = targetTime;
+            clip.end = targetTime + clipDuration;
+            
+            // 添加到目标轨道
+            const targetTrack = timelineData.tracks.find(t => t.id === targetTrackId);
+            targetTrack.clips.push(clip);
+            
+            // 重新排序
+            targetTrack.clips.sort((a, b) => a.start - b.start);
+            
+            // 重新渲染
+            renderTimeline(data.trackId);
+            renderTimeline(targetTrackId);
+            updateJsonOutput();
+        }
+        
+        // 开始调整大小
+        function startResize(event, trackId, index, direction) {
+            event.preventDefault();
+            resizingClip = { trackId, index };
+            resizeDirection = direction;
+            initialMouseX = event.clientX;
+            
+            const track = timelineData.tracks.find(t => t.id === trackId);
+            const clip = track.clips[index];
+            initialClipStart = clip.start;
+            initialClipEnd = clip.end;
+            
+            document.addEventListener('mousemove', resizeClip);
+            document.addEventListener('mouseup', stopResize);
+        }
+        
+        // 调整大小
+        function resizeClip(event) {
+            if (!resizingClip) return;
+            
+            const deltaX = event.clientX - initialMouseX;
+            const deltaTime = deltaX / 50;
+            
+            const track = timelineData.tracks.find(t => t.id === resizingClip.trackId);
+            const clip = track.clips[resizingClip.index];
+            
+            if (resizeDirection === 'left') {
+                clip.start = Math.max(0, initialClipStart + deltaTime);
+                if (clip.start >= clip.end) {
+                    clip.start = clip.end - 0.1;
+                }
+            } else {
+                clip.end = Math.max(clip.start + 0.1, initialClipEnd + deltaTime);
+            }
+            
+            renderTimeline(resizingClip.trackId);
+            updateJsonOutput();
+        }
+        
+        // 停止调整大小
+        function stopResize() {
+            resizingClip = null;
+            resizeDirection = null;
+            document.removeEventListener('mousemove', resizeClip);
+            document.removeEventListener('mouseup', stopResize);
+        }
+        
+        // 添加视频
+        function addClip(trackId) {
+            const fileName = prompt('请输入视频文件名:', 'video.mp4');
+            if (!fileName) return;
+            
+            const track = timelineData.tracks.find(t => t.id === trackId);
+            const lastClip = track.clips[track.clips.length - 1];
+            const start = lastClip ? lastClip.end : 0;
+            const end = start + 5; // 默认5秒
+            
+            track.clips.push({
+                file: fileName,
+                start: start,
+                end: end,
+                type: "video"
+            });
+            
+            // 重新排序
+            track.clips.sort((a, b) => a.start - b.start);
+            
+            renderTimeline(trackId);
+            updateJsonOutput();
+        }
+        
+        // 删除视频
+        function deleteClip(trackId, index) {
+            const track = timelineData.tracks.find(t => t.id === trackId);
+            track.clips.splice(index, 1);
+            renderTimeline(trackId);
+            updateJsonOutput();
+        }
+        
+        // 更新JSON输出
+        function updateJsonOutput() {
+            const output = document.getElementById('json-output');
+            output.textContent = JSON.stringify(timelineData, null, 2);
+        }
+        
+        // 导出时间轴
+        function exportTimeline() {
+            // 生成JSON文件
+            const jsonContent = JSON.stringify(timelineData, null, 2);
+            
+            // 创建下载链接
+            const blob = new Blob([jsonContent], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'timeline.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            alert('剪映工程文件已生成！请将 timeline.json 和媒体文件一起导入剪映。');
+        }
+        
+        // 初始化
+        window.onload = initTimeline;
+    </script>
+</body>
+</html>
